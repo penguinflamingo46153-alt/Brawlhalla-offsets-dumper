@@ -1,10 +1,12 @@
 # Brawlhalla Dumper
 
-> this is the first dumper for brawlhalla ever, it dumps all brawlhalla offsets
+> This is the first-ever dumper for Brawlhalla. It dumps all Brawlhalla offsets.
 
-its very simple, only \~1k lines
+It's very simple, with only ~2,000 lines of code.
 
-a tutorial on how to use it is here:  
+A tutorial on how to use it is available here:  
 [https://www.unknowncheats.me/forum/other-games/769147-brawlhalla-dumper-dexbot-tutorial.html](https://www.unknowncheats.me/forum/other-games/769147-brawlhalla-dumper-dexbot-tutorial.html)
 
-no one has ever made a dumper for brawlhalla before, so i decided to make one, gl
+Since no one had ever made a dumper for Brawlhalla before, I decided to make one. Good luck!
+
+**Update v1.1:** Added a dump of all classes, removed Flash movie classes, and added a new `Offsets.json` file containing all dumped classes.
