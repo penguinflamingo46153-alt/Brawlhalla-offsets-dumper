@@ -9,4 +9,4 @@ A tutorial on how to use it is available here:
 
 Since no one had ever made a dumper for Brawlhalla before, I decided to make one. Good luck!
 
-**Update v1.1:** Added a dump of all classes, removed Flash movie classes, and added a new `Offsets.json` file containing all dumped classes.
+**Update v1.1:** Fixed dump of all classes, removed Flash movie classes, and added a new `Offsets.json` file containing all dumped classes.
