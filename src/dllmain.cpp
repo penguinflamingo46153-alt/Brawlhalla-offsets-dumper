@@ -26,8 +26,7 @@
 //  every class field offset with the same deterministic slot-layout rules
 //  the AVM itself uses:
 //
-//      [0x20 header][parent instance][u32 pool][atom pool][double pool]
-//
+//    
 //  Output: Offsets.json (written next to the DLL) with, for every class,
 //  pretty-printed one member per line:
 //    fields   -> name, type (exactly as written in ActionScript: Number,
@@ -66,13 +65,11 @@ static FILE* g_logFile = nullptr;
 static std::uintptr_t g_airBase = 0;
 static std::uintptr_t g_airEnd = 0;
 
-// --- output filters ---------------------------------------------------------
-// false = keep the dump clean (recommended); flip to true for full dumps.
-static bool g_includeBuiltinClasses = false;  // flash.*, mx.*, adobe.*, Object...
-static bool g_includeEmptyClasses = false;    // classes that declare no fields
-static bool g_includeMovieClipDerived = false; // timeline MovieClip subclasses
-                                               // (a_* classes with a lone
-                                               // `var a:Array`) - rejected
+
+static bool g_includeBuiltinClasses = false;
+static bool g_includeEmptyClasses = false;
+static bool g_includeMovieClipDerived = false;
+
 
 static void Log(const char* fmt, ...)
 {
@@ -146,12 +143,12 @@ static void OpenConsoleAndLog()
     _wfopen_s(&g_logFile, path.c_str(), L"w");
 }
 
-static std::string g_warningBuffer;   // warnings mirrored into Offsets.json
+static std::string g_warningBuffer;
 static int g_warningCount = 0;
 static int g_warningDropped = 0;
 
-// per-category warning counters (printed in the final log so a big
-// warnings number can be decoded at a glance)
+
+
 static unsigned g_warnDuplicate = 0;
 static unsigned g_warnSizeMismatch = 0;
 static unsigned g_warnParentUnknown = 0;
@@ -179,9 +176,9 @@ static void Warn(const char* fmt, ...)
     }
 }
 
-// ============================================================================
-//  Memory helpers
-// ============================================================================
+
+
+
 
 template<typename T>
 static bool ReadMemory(std::uintptr_t address, T& result)
@@ -243,9 +240,9 @@ static bool InitializeAirModuleRange(HMODULE air)
     return g_airEnd > g_airBase;
 }
 
-// ============================================================================
-//  Runtime structure offsets (pool walk + live size fallback)
-// ============================================================================
+
+
+
 
 namespace EngineOff
 {
@@ -281,7 +278,7 @@ namespace TraitsOff
     constexpr std::uintptr_t Namespace = 0x88;
     constexpr std::uintptr_t Name = 0x90;
 
-    // total instance size (Tamarin Traits::m_instanceSize on this AIR build)
+
     constexpr std::uintptr_t InstanceSize = 0xF8;
 }
 
@@ -291,8 +288,8 @@ namespace NamespaceOff
     constexpr std::uintptr_t TypeMask = 0x7;
 }
 
-// TraitsBindings (live runtime cache) - used only to enrich the ABC output
-// with the runtime's own slotId / sst / bind / disp-id values.
+
+
 namespace TraitsBindingsOff
 {
     constexpr std::uintptr_t Owner = 0x10;
@@ -313,9 +310,9 @@ namespace MultinameHashtableOff
     constexpr std::uintptr_t QuadStride = 0x20;
 }
 
-// ============================================================================
-//  Live AVM string / namespace / traits name readers
-// ============================================================================
+
+
+
 
 static bool ResolveAvmString8Data(
     std::uintptr_t stringObject,
@@ -557,9 +554,9 @@ static bool ReadBindingTableHeader(
         numQuads > 0 && numQuads <= 0x40000 && size <= numQuads;
 }
 
-// ============================================================================
-//  GC list walking (collect pools + live instance sizes as ABC fallback)
-// ============================================================================
+
+
+
 
 struct BasicListView
 {
@@ -606,8 +603,8 @@ static std::unordered_set<std::uintptr_t> g_seenTraits;
 static std::uint32_t g_liveClassCount = 0;
 static std::uint32_t g_liveSizeRejected = 0;
 
-// Live TraitsBindings values per class/member (runtime truth: the old
-// dumper's slotId / sst / bind / id numbers).
+
+
 struct LiveField
 {
     bool ok = false;
@@ -629,9 +626,9 @@ static std::unordered_map<std::string,
     std::unordered_map<std::string, LiveFunc>> g_liveFuncs;
 static std::uint32_t g_liveMemberClasses = 0;
 
-// class-traits side of the live walk (tb fallback when the instance-traits
-// cache is absent) + enrichment stage counters: they pin-point exactly where
-// the live path stops (lookup / tb resolve / header / merge).
+
+
+
 static std::unordered_map<std::string, std::uintptr_t> g_classTraitsByQname;
 static std::uint32_t g_enrLookupMiss = 0;
 static std::uint32_t g_enrTbFail = 0;
@@ -642,11 +639,11 @@ static std::uint32_t g_enrFuncsFound = 0;
 static std::uint32_t g_enrFieldsMerged = 0;
 static std::uint32_t g_enrFuncsMerged = 0;
 
-// Read one class's runtime binding table: for var/const bindings grab the
-// packed slot-info (slotId + sst + byte offset), for method/getter/setter
-// bindings grab the raw binding word ((id << 3) | kind, exactly like the
-// dumper). Called only for classes that survive the output filters
-// (cheap: hundreds, not hundreds of thousands).
+
+
+
+
+
 static void CollectLiveMembers(std::uintptr_t traits,
     std::uintptr_t classTraits, const std::string& qname)
 {
@@ -705,7 +702,7 @@ static void CollectLiveMembers(std::uintptr_t traits,
         const unsigned kind = static_cast<unsigned>(bindingRaw & 7);
         const auto id = static_cast<std::uint32_t>(bindingRaw >> 3);
 
-        if (kind == 2 || kind == 3)   // var / const
+        if (kind == 2 || kind == 3)
         {
             const auto slotInfo = tb + TraitsBindingsOff::SlotInfo0 +
                 static_cast<std::uintptr_t>(id) * TraitsBindingsOff::SlotStride;
@@ -742,9 +739,9 @@ static bool SanityInstanceSize(std::uint64_t s)
     return s >= 0x20 && s <= 0x40000 && (s & 7) == 0;
 }
 
-// Quietly record every class qname + its live instance size (fallback for
-// parent sizes that the ABC chain cannot provide, and for cross-checking
-// the computed layouts).
+
+
+
 static void CollectPoolLive(std::uintptr_t core, std::uintptr_t pool)
 {
     std::uintptr_t poolCore = 0;
@@ -791,9 +788,9 @@ static void CollectPoolLive(std::uintptr_t core, std::uintptr_t pool)
         g_traitsByQname.emplace(qname, instanceTraits);
         g_classTraitsByQname.emplace(qname, classTraits);
 
-        // instance size: u32 at +0xF8 on this AIR build (the dumper reads
-        // it as u32 too - an 8-byte read pulls in the neighbouring field
-        // and fails the sanity check for every class)
+
+
+
         std::uint32_t size32 = 0;
         if (!ReadMemory(instanceTraits + TraitsOff::InstanceSize, size32) ||
             !SanityInstanceSize(size32))
@@ -893,13 +890,13 @@ static void DumpAllCores(std::uintptr_t heap)
     }
 }
 
-// ============================================================================
-//  ABC extraction from PoolObject -> ScriptBuffer
-// ============================================================================
 
-// Field offsets inside PoolObject / ScriptBuffer for THIS AIR build family.
-// Every candidate is fully self-validated below (pointer + abcStart==data+4
-// + ABC header), so a wrong guess can never produce a bogus file.
+
+
+
+
+
+
 static bool TryExtractAt(
     std::uintptr_t pool,
     std::uintptr_t codeFieldOffset,
@@ -924,7 +921,7 @@ static bool TryExtractAt(
 
     if (!LooksLikeUserPointer(data))
         return false;
-    if (length < 16 || length > (256ull << 20))   // 16 bytes .. 256 MB
+    if (length < 16 || length > (256ull << 20))
         return false;
     if (abcStart != data + 4)
         return false;
@@ -935,9 +932,9 @@ static bool TryExtractAt(
         header, 4, &got) || got != 4)
         return false;
 
-    // ABC major=46, minor<=16 (little endian).
-    // Runtime-extracted buffers are typically 16/46 (0x10 00 2E 00) but some
-    // compilers emit 0/46 (0x00 00 2E 00) - accept both.
+
+
+
     if (header[1] != 0x00 || header[2] != 0x2E || header[3] != 0x00 ||
         header[0] > 0x10)
         return false;
@@ -976,9 +973,9 @@ static bool ExtractPoolAbc(
     out.clear();
     codeFieldUsed = 0;
 
-    // PoolObject layout can shift between AIR builds: scan a bounded window
-    // of candidate ScriptBuffer field offsets. The triple validation above
-    // makes false positives practically impossible.
+
+
+
     for (std::uintptr_t off = 0xF0; off <= 0x170; off += 8)
     {
         if (ShouldStop())
@@ -996,14 +993,14 @@ static bool ExtractPoolAbc(
     return false;
 }
 
-// ============================================================================
-//  AVM2 ABC parser  (format verified against the official avmplus
-//  abcFormat-46-16 spec + the validated brawlhalla-dumper parser)
-// ============================================================================
+
+
+
+
 
 struct AbcTrait
 {
-    std::uint8_t kind = 0;     // 0 slot,1 method,2 getter,3 setter,4 class,5 function,6 const
+    std::uint8_t kind = 0;
     std::uint8_t attrs = 0;
     std::uint32_t name = 0;
     std::uint32_t slotId = 0;
@@ -1089,7 +1086,7 @@ struct AbcReader
             const unsigned char c = d[i++];
             if (b == 4)
             {
-                // 30-bit value; tolerate AIR-style junk in the high nibble
+
                 v |= static_cast<std::uint32_t>(c & 0x0F) << 28;
                 return true;
             }
@@ -1132,8 +1129,8 @@ struct AbcReader
     }
 };
 
-// The default-value tail of slot/const traits: vindex (u30) then, only when
-// nonzero, value_kind (u8).
+
+
 static bool ReadSlotDefaultValue(AbcReader& r)
 {
     std::uint32_t vindex = 0;
@@ -1174,23 +1171,23 @@ static bool ParseTraits(
 
         switch (tr.kind)
         {
-        case 0:  // slot
-        case 6:  // const
+        case 0:
+        case 6:
             if (!r.u30(tr.slotId) || !r.u30(tr.typeIdx) ||
                 !ReadSlotDefaultValue(r))
                 return false;
             break;
-        case 1:  // method
-        case 2:  // getter
-        case 3:  // setter
+        case 1:
+        case 2:
+        case 3:
             if (!r.u30(tr.dispId) || !r.u30(tr.methodIdx))
                 return false;
             break;
-        case 4:  // class
+        case 4:
             if (!r.u30(tr.slotId) || !r.u30(tr.classIdx))
                 return false;
             break;
-        case 5:  // function
+        case 5:
             if (!r.u30(tr.slotId) || !r.u30(tr.methodIdx))
                 return false;
             break;
@@ -1219,7 +1216,7 @@ static bool ParseTraits(
     return true;
 }
 
-// (ReadSlotDefaultValue is defined above ParseTraits)
+
 
 static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::string& err)
 {
@@ -1239,10 +1236,10 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         return false;
     }
 
-    // ---- constant pools (count includes reserved index 0) ----------------
+
     std::uint32_t cnt = 0;
 
-    // int pool: variable-length s32
+
     if (!r.u30(cnt)) { err = r.err; return false; }
     if (cnt > (1u << 22)) { err = "int-pool-too-big"; return false; }
     for (std::uint32_t k = 1; k < cnt; ++k)
@@ -1251,7 +1248,7 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         if (!r.u30(tmp)) { err = r.err; return false; }
     }
 
-    // uint pool: variable-length u32
+
     if (!r.u30(cnt)) { err = r.err; return false; }
     if (cnt > (1u << 22)) { err = "uint-pool-too-big"; return false; }
     for (std::uint32_t k = 1; k < cnt; ++k)
@@ -1260,7 +1257,7 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         if (!r.u30(tmp)) { err = r.err; return false; }
     }
 
-    // double pool: 8 raw little-endian bytes each
+
     if (!r.u30(cnt)) { err = r.err; return false; }
     if (cnt > (1u << 22)) { err = "double-pool-too-big"; return false; }
     if (!r.skip(static_cast<size_t>(cnt > 0 ? cnt - 1 : 0) * 8))
@@ -1269,11 +1266,11 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         return false;
     }
 
-    // string pool
+
     if (!r.u30(cnt)) { err = r.err; return false; }
     if (cnt > (1u << 22)) { err = "string-pool-too-big"; return false; }
     out.strings.reserve(cnt);
-    out.strings.emplace_back("");   // index 0 = empty
+    out.strings.emplace_back("");
     for (std::uint32_t k = 1; k < cnt; ++k)
     {
         std::uint32_t len = 0;
@@ -1284,11 +1281,11 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         r.i += len;
     }
 
-    // namespace pool
+
     if (!r.u30(cnt)) { err = r.err; return false; }
     if (cnt > (1u << 22)) { err = "ns-pool-too-big"; return false; }
     out.namespaces.reserve(cnt);
-    out.namespaces.push_back(AbcNs{ 0, 0 });   // index 0
+    out.namespaces.push_back(AbcNs{ 0, 0 });
     for (std::uint32_t k = 1; k < cnt; ++k)
     {
         AbcNs ns;
@@ -1297,11 +1294,11 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         out.namespaces.push_back(ns);
     }
 
-    // namespace-set pool
+
     if (!r.u30(cnt)) { err = r.err; return false; }
     if (cnt > (1u << 22)) { err = "nsset-pool-too-big"; return false; }
     out.nsSets.reserve(cnt);
-    out.nsSets.push_back({});   // index 0
+    out.nsSets.push_back({});
     for (std::uint32_t k = 1; k < cnt; ++k)
     {
         std::uint32_t memberCount = 0;
@@ -1319,11 +1316,11 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         out.nsSets.push_back(std::move(set));
     }
 
-    // multiname pool
+
     if (!r.u30(cnt)) { err = r.err; return false; }
     if (cnt > (1u << 22)) { err = "mn-pool-too-big"; return false; }
     out.multinames.reserve(cnt);
-    out.multinames.push_back(AbcMn{});   // index 0 = Any "*"
+    out.multinames.push_back(AbcMn{});
     for (std::uint32_t k = 1; k < cnt; ++k)
     {
         AbcMn mn;
@@ -1331,21 +1328,21 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
 
         switch (mn.kind)
         {
-        case 0x07: case 0x0D:   // QName / QNameA
+        case 0x07: case 0x0D:
             if (!r.u30(mn.a) || !r.u30(mn.b)) { err = r.err; return false; }
             break;
-        case 0x0F: case 0x10:   // RTQName / RTQNameA
+        case 0x0F: case 0x10:
             if (!r.u30(mn.a)) { err = r.err; return false; }
             break;
-        case 0x11: case 0x12:   // RTQNameL / RTQNameLA (no payload)
+        case 0x11: case 0x12:
             break;
-        case 0x09: case 0x0E:   // Multiname / MultinameA
+        case 0x09: case 0x0E:
             if (!r.u30(mn.a) || !r.u30(mn.b)) { err = r.err; return false; }
             break;
-        case 0x1B: case 0x1C:   // MultinameL / MultinameLA
+        case 0x1B: case 0x1C:
             if (!r.u30(mn.a)) { err = r.err; return false; }
             break;
-        case 0x1D:              // TypeName
+        case 0x1D:
         {
             std::uint32_t paramCount = 0;
             if (!r.u30(mn.a) || !r.u30(paramCount)) { err = r.err; return false; }
@@ -1371,7 +1368,7 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         out.multinames.push_back(std::move(mn));
     }
 
-    // ---- method infos (skipped structurally) -----------------------------
+
     if (!r.u30(cnt)) { err = r.err; return false; }
     if (cnt > (1u << 22)) { err = "method-count-too-big"; return false; }
     const std::uint32_t methodCount = cnt;
@@ -1390,7 +1387,7 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         std::uint8_t flags = 0;
         if (!r.u8v(flags)) { err = r.err; return false; }
 
-        if (flags & 0x08)   // HAS_OPTIONAL
+        if (flags & 0x08)
         {
             std::uint32_t optCount = 0;
             if (!r.u30(optCount)) { err = r.err; return false; }
@@ -1402,7 +1399,7 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
                 if (!r.u30(valueIndex) || !r.u8v(valueKind)) { err = r.err; return false; }
             }
         }
-        if (flags & 0x80)   // HAS_PARAM_NAMES
+        if (flags & 0x80)
         {
             for (std::uint32_t p = 0; p < paramCount; ++p)
             {
@@ -1412,7 +1409,7 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         }
     }
 
-    // ---- metadata (skipped structurally; items are interleaved k/v) ------
+
     if (!r.u30(cnt)) { err = r.err; return false; }
     if (cnt > (1u << 20)) { err = "metadata-count-too-big"; return false; }
     for (std::uint32_t md = 0; md < cnt; ++md)
@@ -1427,7 +1424,7 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         }
     }
 
-    // ---- instances + classes ---------------------------------------------
+
     if (!r.u30(cnt)) { err = r.err; return false; }
     if (cnt > (1u << 20)) { err = "class-count-too-big"; return false; }
     const std::uint32_t classCount = cnt;
@@ -1444,7 +1441,7 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         }
         inst.flags = flags;
 
-        if (flags & 0x08)   // CLASS_PROTECTED_NS
+        if (flags & 0x08)
         {
             std::uint32_t prot = 0;
             if (!r.u30(prot)) { err = r.err; return false; }
@@ -1479,8 +1476,8 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         out.instances.push_back(std::move(inst));
     }
 
-    // ClassInfo[class_count] follows directly - the format has NO second
-    // count here (class_count was read once before the instances).
+
+
     out.classes.reserve(classCount);
     for (std::uint32_t c = 0; c < classCount; ++c)
     {
@@ -1503,7 +1500,7 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         out.classes.push_back(std::move(cls));
     }
 
-    // ---- scripts (init + traits) ------------------------------------------
+
     if (!r.u30(cnt)) { err = r.err; return false; }
     if (cnt > (1u << 16)) { err = "script-count-too-big"; return false; }
     for (std::uint32_t s = 0; s < cnt; ++s)
@@ -1518,7 +1515,7 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
         }
     }
 
-    // ---- method bodies (skipped structurally) ------------------------------
+
     if (!r.u30(cnt)) { err = r.err; return false; }
     if (cnt > (1u << 22)) { err = "body-count-too-big"; return false; }
     for (std::uint32_t b = 0; b < cnt; ++b)
@@ -1568,7 +1565,7 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
     {
         char b[128];
         snprintf(b, sizeof(b), "trailing-bytes:%zu", r.n - r.i);
-        // not fatal - some paddings exist; surface as warning text
+
         err = std::string("warn:") + b;
         return true;
     }
@@ -1576,9 +1573,9 @@ static bool ParseAbc(const std::vector<unsigned char>& buf, AbcFile& out, std::s
     return true;
 }
 
-// ============================================================================
-//  Name resolution (canonical AS3-style rendering)
-// ============================================================================
+
+
+
 
 static std::string AbcNsName(const AbcFile& f, std::uint32_t idx)
 {
@@ -1591,14 +1588,14 @@ static std::string AbcNsName(const AbcFile& f, std::uint32_t idx)
 
     switch (ns.kind)
     {
-    case 0x08:  // Namespace
-    case 0x05:  // PrivateNamespace
-    case 0x16:  // PackageNamespace
-    case 0x17:  // PackageInternalNamespace
-    case 0x19:  // ExplicitNamespace
+    case 0x08:
+    case 0x05:
+    case 0x16:
+    case 0x17:
+    case 0x19:
         return base;
-    case 0x18:  // ProtectedNamespace
-    case 0x1A:  // StaticProtectedNamespace
+    case 0x18:
+    case 0x1A:
         return base.empty() ? "protected" : ("protected::" + base);
     default:
         return base;
@@ -1637,30 +1634,30 @@ static std::string AbcMnName(const AbcFile& f, std::uint32_t idx, int depth = 0)
 
     switch (mn.kind)
     {
-    case 0x07: case 0x0D:   // QName / QNameA
+    case 0x07: case 0x0D:
     {
         const std::string ns = AbcNsName(f, mn.a);
         const std::string name =
             (mn.b < f.strings.size()) ? f.strings[mn.b] : "";
         return ns.empty() ? name : (ns + "::" + name);
     }
-    case 0x0F: case 0x10:   // RTQName / RTQNameA
+    case 0x0F: case 0x10:
         return (mn.a < f.strings.size()) ? f.strings[mn.a] : "";
-    case 0x11: case 0x12:   // RTQNameL / RTQNameLA
+    case 0x11: case 0x12:
         return "@";
-    case 0x09: case 0x0E:   // Multiname / MultinameA
+    case 0x09: case 0x0E:
     {
         const std::string name =
             (mn.a < f.strings.size()) ? f.strings[mn.a] : "";
         const std::string ns = AbcNsSetName(f, mn.b);
         return ns.empty() ? name : (ns + "::" + name);
     }
-    case 0x1B: case 0x1C:   // MultinameL / MultinameLA
+    case 0x1B: case 0x1C:
     {
         const std::string ns = AbcNsSetName(f, mn.a);
         return ns.empty() ? "*" : (ns + "::*");
     }
-    case 0x1D:              // TypeName  ->  Vector.<int>
+    case 0x1D:
     {
         const std::string base = AbcMnName(f, mn.a, depth + 1);
         std::string params;
@@ -1677,37 +1674,37 @@ static std::string AbcMnName(const AbcFile& f, std::uint32_t idx, int depth = 0)
     }
 }
 
-// ============================================================================
-//  Layout computation (Tamarin slot layout - mirrors the AVM's own rules)
-// ============================================================================
 
-// Declared type -> storage pool. Printed type in the JSON stays the source
-// type; the pool is internal-only and never serialized.
-//   int / uint / Boolean -> 4-byte slot, Number -> 8-byte, everything else
-//   (objects, String, Vector.<T>, user classes) -> 8-byte reference slot.
+
+
+
+
+
+
+
 static int ClassifyPool(const std::string& type)
 {
     if (type == "uint" || type == "int" || type == "Boolean")
-        return 0;   // 4-byte
+        return 0;
     if (type == "Number")
-        return 2;   // 8-byte double
-    return 1;       // 8-byte reference
+        return 2;
+    return 1;
 }
 
 struct FieldOut
 {
     std::string name;
     std::string type;
-    std::string kind;    // var | const | class | function
+    std::string kind;
     int pool = 1;
     std::uint32_t idx = 0;
     std::uint64_t offset = 0;
     bool offOk = false;
 
-    // ABC-declared slot id (0 = auto-assign)
+
     std::uint32_t slotId = 0;
 
-    // live TraitsBindings enrichment (runtime truth)
+
     bool live = false;
     std::uint32_t sst = 0;
     std::uint64_t bind = 0;
@@ -1717,12 +1714,12 @@ struct FieldOut
 struct FuncOut
 {
     std::string name;
-    std::string kind;        // method | getter | setter
-    std::uint32_t traitIndex = 0;  // order within the class's trait list
-                                   // (same field the Rust dumper's
-                                   //  Trait::trait_index carries)
+    std::string kind;
+    std::uint32_t traitIndex = 0;
 
-    // live TraitsBindings enrichment
+
+
+
     bool live = false;
     std::uint64_t bind = 0;
 };
@@ -1744,11 +1741,11 @@ struct ClassOut
     bool sizeOk = false;
     bool parentKnown = true;
     bool hidden = false;
-    std::string source;   // abc | abc+live_match | live | unresolved
+    std::string source;
     size_t abcIndex = 0;
 };
 
-static std::deque<ClassOut> g_classes;                 // stable addresses
+static std::deque<ClassOut> g_classes;
 static std::unordered_map<std::string, ClassOut*> g_byName;
 static std::unordered_map<std::string, std::pair<std::uint64_t, int>> g_memo;
 static std::unordered_set<std::string> g_inStack;
@@ -1757,10 +1754,10 @@ static std::uint32_t g_cntBuiltin = 0;
 static std::uint32_t g_cntEmpty = 0;
 static std::uint32_t g_cntMovieClip = 0;
 
-// Is this class (transitively) derived from flash.display::MovieClip?
-// Timeline/exported movie-clip classes form huge trees rooted at MovieClip;
-// real gameplay classes do not. Memoized with a cycle guard.
-static std::unordered_map<std::string, int> g_mcCache;  // 0=no 1=yes 2=in-progress
+
+
+
+static std::unordered_map<std::string, int> g_mcCache;
 
 static bool IsMovieClipDerived(const std::string& q, int depth = 0)
 {
@@ -1771,7 +1768,7 @@ static bool IsMovieClipDerived(const std::string& q, int depth = 0)
     if (it != g_mcCache.end())
         return it->second == 1;
 
-    g_mcCache[q] = 2;   // in-progress: breaks cycles
+    g_mcCache[q] = 2;
 
     bool derived = false;
     auto gi = g_byName.find(q);
@@ -1788,8 +1785,8 @@ static bool IsMovieClipDerived(const std::string& q, int depth = 0)
     return derived;
 }
 
-// Drop "duplicate qname" warnings whose renamed class ended up hidden
-// (the flood of a_HandFist01a_Glove #2..#N noise).
+
+
 static void PruneHiddenDuplicateWarnings()
 {
     if (g_warningBuffer.empty())
@@ -1830,7 +1827,7 @@ static void PruneHiddenDuplicateWarnings()
             if (g_warningCount > 0)
                 --g_warningCount;
             if (g_warnDuplicate > 0)
-                --g_warnDuplicate;   // dropped lines are duplicate qnames
+                --g_warnDuplicate;
         }
         else
         {
@@ -1880,11 +1877,11 @@ static bool IsBuiltinQName(const std::string& q)
     return false;
 }
 
-// Resolve a class's instance size (and, as a side effect, all of its field
-// offsets) using:
-//   1) Object header            -> 0x20
-//   2) parent chain inside ABC  -> computed recursively
-//   3) live Traits size map     -> Traits+0xF8 read during the pool walk
+
+
+
+
+
 static std::pair<std::uint64_t, bool> ResolveSize(const std::string& q, int depth)
 {
     auto mi = g_memo.find(q);
@@ -1901,8 +1898,8 @@ static std::pair<std::uint64_t, bool> ResolveSize(const std::string& q, int dept
 
     if (!cb)
     {
-        // not a class we parsed (builtin from another ABC, or unknown):
-        // fall back to the live size captured during the pool walk
+
+
         auto lv = g_liveSizes.find(q);
         if (lv != g_liveSizes.end())
             return { lv->second, true };
@@ -1911,7 +1908,7 @@ static std::pair<std::uint64_t, bool> ResolveSize(const std::string& q, int dept
 
     g_inStack.insert(q);
 
-    std::uint64_t parent = 0x20;   // ScriptObject header for Object-based roots
+    std::uint64_t parent = 0x20;
     bool parentOk = true;
 
     if (!cb->super.empty() && cb->super != "Object")
@@ -1928,7 +1925,7 @@ static std::pair<std::uint64_t, bool> ResolveSize(const std::string& q, int dept
         }
     }
 
-    // pool boundaries (8-byte alignment between pools)
+
     const std::uint64_t u32Start = parent;
     const std::uint64_t atomStart =
         (u32Start + static_cast<std::uint64_t>(cb->u32c) * 4 + 7) & ~7ull;
@@ -1959,7 +1956,7 @@ static std::pair<std::uint64_t, bool> ResolveSize(const std::string& q, int dept
         fo.offOk = true;
     }
 
-    // live cross-check / fallback
+
     cb->source = "abc";
     auto lv = g_liveSizes.find(q);
     if (lv != g_liveSizes.end())
@@ -1981,8 +1978,8 @@ static std::pair<std::uint64_t, bool> ResolveSize(const std::string& q, int dept
         }
         else
         {
-            // parent chain unknown - trust the runtime size for the class
-            // itself, but its field offsets stay unreliable
+
+
             cb->size = lv->second;
             cb->sizeOk = true;
             cb->source = "live";
@@ -2001,7 +1998,7 @@ static std::pair<std::uint64_t, bool> ResolveSize(const std::string& q, int dept
     return { cb->size, cb->sizeOk };
 }
 
-// Build ClassOut entries for every instance in every parsed ABC.
+
 static void BuildClasses(const std::vector<AbcFile>& parsed)
 {
     for (size_t ai = 0; ai < parsed.size(); ++ai)
@@ -2022,10 +2019,10 @@ static void BuildClasses(const std::vector<AbcFile>& parsed)
 
             std::uint32_t u = 0, a = 0, d = 0;
 
-            // avmplus SlotIdCalcer replication: ABC slot ids are 1-based
-            // (0 = auto-assign), the runtime id is id-1 for explicit ids
-            // and the running count for auto ones. The live TraitsBindings
-            // merge overwrites these with the runtime truth anyway.
+
+
+
+
             std::uint32_t slotCalc = 0;
             auto calcSlotId = [&slotCalc](std::uint32_t abcId) -> std::uint32_t
             {
@@ -2043,9 +2040,9 @@ static void BuildClasses(const std::vector<AbcFile>& parsed)
                 const AbcTrait& tr = inst.traits[ti];
                 switch (tr.kind)
                 {
-                case 1:   // method
-                case 2:   // getter
-                case 3:   // setter
+                case 1:
+                case 2:
+                case 3:
                 {
                     FuncOut fn;
                     fn.name = AbcMnName(f, tr.name);
@@ -2055,8 +2052,8 @@ static void BuildClasses(const std::vector<AbcFile>& parsed)
                     c.functions.push_back(std::move(fn));
                     break;
                 }
-                case 0:   // slot  -> var
-                case 6:   // const
+                case 0:
+                case 6:
                 {
                     FieldOut fo;
                     fo.name = AbcMnName(f, tr.name);
@@ -2068,7 +2065,7 @@ static void BuildClasses(const std::vector<AbcFile>& parsed)
                     c.fields.push_back(std::move(fo));
                     break;
                 }
-                case 4:   // nested class slot
+                case 4:
                 {
                     FieldOut fo;
                     fo.name = AbcMnName(f, tr.name);
@@ -2082,7 +2079,7 @@ static void BuildClasses(const std::vector<AbcFile>& parsed)
                     c.fields.push_back(std::move(fo));
                     break;
                 }
-                case 5:   // function slot
+                case 5:
                 {
                     FieldOut fo;
                     fo.name = AbcMnName(f, tr.name);
@@ -2114,7 +2111,7 @@ static void BuildClasses(const std::vector<AbcFile>& parsed)
                 c.hidden = !g_includeEmptyClasses;
             }
 
-            // deduplicate obfuscated short qnames across ABC blocks
+
             std::string key = c.qname;
             if (g_byName.count(key))
             {
@@ -2137,9 +2134,9 @@ static void BuildClasses(const std::vector<AbcFile>& parsed)
     }
 }
 
-// ============================================================================
-//  Offsets.json writer
-// ============================================================================
+
+
+
 
 static std::string JsonEscape(const std::string& s)
 {
@@ -2181,7 +2178,7 @@ static std::string Hex(std::uint64_t v)
 static bool WriteOffsetsJson(
     const std::vector<std::pair<std::uintptr_t, size_t>>& abcFiles)
 {
-    // stable output order
+
     std::vector<ClassOut*> out;
     out.reserve(g_classes.size());
     for (ClassOut& c : g_classes)
@@ -2407,7 +2404,7 @@ static bool WriteOffsetsJson(
     j += "  ]\n";
     j += "}\n";
 
-    // write next to the DLL (fallback: working directory)
+
     std::wstring wide = GetModuleDir();
     FILE* fp = nullptr;
     if (!wide.empty())
@@ -2429,8 +2426,8 @@ static bool WriteOffsetsJson(
     return true;
 }
 
-// Attach live TraitsBindings values (slotId / sst / bind / runtime id) to
-// the ABC-derived members of every emitted class.
+
+
 static void MergeLiveMembers()
 {
     for (ClassOut& c : g_classes)
@@ -2449,7 +2446,7 @@ static void MergeLiveMembers()
 
                 const LiveField& lf = m->second;
                 fo.live = true;
-                fo.slotId = lf.slotId;      // runtime slot id wins
+                fo.slotId = lf.slotId;
                 fo.sst = lf.sst;
                 fo.bind = lf.bind;
                 fo.runtimeOffset = lf.runtimeOffset;
@@ -2483,16 +2480,16 @@ static void MergeLiveMembers()
     }
 }
 
-// ============================================================================
-//  Pipeline: extract -> parse -> build -> resolve -> write
-// ============================================================================
+
+
+
 
 static void RunOffsetsPipeline()
 {
     Log("[+] pools collected: %zu (live classes: %zu, sizes: %zu)\n",
         g_pools.size(), g_liveClassCount, g_liveSizes.size());
 
-    // ---- 1) extract ABC from every pool ----------------------------------
+
     std::vector<std::vector<unsigned char>> abcs;
     std::vector<std::pair<std::uintptr_t, size_t>> abcFiles;
 
@@ -2517,7 +2514,7 @@ static void RunOffsetsPipeline()
         Log("[!] No ABC could be extracted from any pool "
             "(is the game fully loaded?)\n");
 
-    // ---- 2) parse ---------------------------------------------------------
+
     std::vector<AbcFile> parsed;
     parsed.reserve(abcs.size());
 
@@ -2550,10 +2547,10 @@ static void RunOffsetsPipeline()
         }
     }
 
-    // ---- 3) build classes + 4) resolve sizes/offsets ---------------------
+
     BuildClasses(parsed);
 
-    // reject timeline MovieClip subclass trees (a_* export junk)
+
     if (!g_includeMovieClipDerived)
     {
         for (ClassOut& c : g_classes)
@@ -2569,8 +2566,8 @@ static void RunOffsetsPipeline()
     }
     PruneHiddenDuplicateWarnings();
 
-    // live TraitsBindings enrichment (runtime slotId/sst/bind/id) for the
-    // classes that will actually be emitted
+
+
     if (g_liveClassCount == 0)
     {
         Log("[!] live walk found no classes - the ABC data will be static "
@@ -2587,7 +2584,7 @@ static void RunOffsetsPipeline()
         auto it = g_traitsByQname.find(c.qname);
         if (it == g_traitsByQname.end())
         {
-            // dedup-renamed classes ("name #2") keep their original live key
+
             const auto cut = c.qname.rfind(" #");
             if (cut != std::string::npos)
                 it = g_traitsByQname.find(c.qname.substr(0, cut));
@@ -2628,7 +2625,7 @@ static void RunOffsetsPipeline()
 
     MergeLiveMembers();
 
-    // ---- 5) write ---------------------------------------------------------
+
     if (WriteOffsetsJson(abcFiles))
     {
         std::wstring wide = GetModuleDir();
@@ -2642,9 +2639,9 @@ static void RunOffsetsPipeline()
     }
 }
 
-// ============================================================================
-//  Entry points
-// ============================================================================
+
+
+
 
 static DWORD WINAPI MainThread(LPVOID)
 {
